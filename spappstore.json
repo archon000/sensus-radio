@@ -5,15 +5,27 @@
     {
       "id": "0x000000E7",
       "name": "Sensus Radio",
-      "version": "0.2.0",
-      "versionCode": 5,
-      "summary": "Native Sensus Radio interface prototype",
-      "author": "Stephen",
-      "url": "packages/0x000000E7-0.2.0.zip",
-      "size": 367017,
-      "sha256": "c991cc5c198b08b6c6082b8defd52b3b47d8b02eef91b388c1a9403ad7a23ea2",
+      "version": "0.2.1",
+      "versionCode": 6,
+      "summary": "Sensus Radio beta: playlist download, diagnostics and URL editing.",
+      "author": "Stephen Caplan",
+      "url": "packages/0x000000E7-0.2.1.zip",
+      "size": 377258,
+      "sha256": "60f3448576c9e80cc11182d92b42677c4f207005a756f4a53381594f7327b2c7",
       "ihu": [
         "3.2"
+      ],
+      "versions": [
+        {
+          "version": "0.2.0",
+          "versionCode": 5,
+          "url": "packages/0x000000E7-0.2.0.zip",
+          "size": 367017,
+          "sha256": "c991cc5c198b08b6c6082b8defd52b3b47d8b02eef91b388c1a9403ad7a23ea2",
+          "ihu": [
+            "3.2"
+          ]
+        }
       ]
     }
   ],
