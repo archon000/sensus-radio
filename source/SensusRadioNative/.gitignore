@@ -1,0 +1,11 @@
+build/
+__pycache__/
+*.pyc
+*.bak
+*.backup
+*.bak2
+*before-*
+*.cleanup-backup
+*.m3u
+playlist-url.txt
+favorites.json
