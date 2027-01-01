@@ -16,6 +16,7 @@ Item {
 
     property var stations: []
     property var stationUrls: []
+    property var stationLogos: []
     property string playlistStatus: "Loading stations..."
 
 
@@ -52,10 +53,12 @@ Item {
 
                 var names = []
                 var urls = []
+                var logos = []
 
                 for (var i = 0; i < response.stations.length; i++) {
                     names.push(response.stations[i].name)
                     urls.push(response.stations[i].url)
+                    logos.push(response.stations[i].logo || "")
                 }
 
                 var previousUrl = plane.stationUrls[plane.selected]
@@ -81,6 +84,9 @@ Item {
                     plane.selected = newSelection
                     plane.suppressSelectionPlayback = false
                 }
+                if (JSON.stringify(logos) !==
+                    JSON.stringify(plane.stationLogos))
+                    plane.stationLogos = logos
 
                 plane.playlistLoaded = true
                 plane.playlistStatus = ""
@@ -115,10 +121,15 @@ Item {
     property string audioTestError: ""
     property string playbackState: "stopped"
     property string playbackError: ""
-    property bool stationRequestPending: false
+    property string viewVersion: "unknown"
+    property bool playbackRequestPending: false
     property bool suppressSelectionPlayback: false
     property bool audioTestConfirmed: false
     property string serviceVersion: "unknown"
+    property bool updatePending: plane.serviceConnected &&
+                                 plane.serviceVersion !== "unknown" &&
+                                 plane.viewVersion !== "unknown" &&
+                                 plane.serviceVersion !== plane.viewVersion
     property int usbDriveCount: 0
     property string usbStatus: "not-scanned"
     property bool audioTestBusy: audioTestState === "requested" ||
@@ -200,12 +211,12 @@ Item {
     }
 
     function playStation(index) {
-        plane.stationRequestPending = true
+        plane.playbackRequestPending = true
         var request = new XMLHttpRequest()
         request.onreadystatechange = function() {
             if (request.readyState !== XMLHttpRequest.DONE)
                 return
-            plane.stationRequestPending = false
+            plane.playbackRequestPending = false
             if (request.status !== 200) {
                 plane.playbackState = "failed"
                 plane.playbackError =
@@ -234,10 +245,12 @@ Item {
     }
 
     function stopPlayback() {
+        plane.playbackRequestPending = true
         var request = new XMLHttpRequest()
         request.onreadystatechange = function() {
             if (request.readyState !== XMLHttpRequest.DONE)
                 return
+            plane.playbackRequestPending = false
             if (request.status !== 200) {
                 plane.playbackError =
                     "Stop request failed (HTTP " + request.status + ")."
@@ -261,6 +274,17 @@ Item {
         request.send()
     }
 
+    function togglePlayback() {
+        if (plane.playbackRequestPending)
+            return
+        if (plane.playbackState === "starting" ||
+            plane.playbackState === "buffering" ||
+            plane.playbackState === "streaming")
+            plane.stopPlayback()
+        else
+            plane.playStation(plane.selected)
+    }
+
     function loadPlaybackStatus() {
         var request = new XMLHttpRequest()
         request.onreadystatechange = function() {
@@ -273,7 +297,7 @@ Item {
                 plane.playbackState = response.state
                     ? response.state : "unknown"
                 plane.playbackError = response.error ? response.error : ""
-                if (!plane.stationRequestPending &&
+                if (!plane.playbackRequestPending &&
                     typeof response.index === "number" &&
                     response.index >= 0 &&
                     response.index < plane.stations.length) {
@@ -464,6 +488,7 @@ Item {
 
     Rectangle {
         id: panel
+        objectName: "radioPanel"
 
         x: plane.safeX
         y: plane.safeY
@@ -496,45 +521,76 @@ Item {
                     id: leftColumn
                     width: (radioColumns.width - radioColumns.spacing) * 0.45
                     height: parent.height
-                    spacing: 14
+                    spacing: 8
 
                     Text {
                         text: "Current Station"
                         color: "white"
                         font.pixelSize: 25
                         font.bold: true
-                        height: 38
+                        height: 34
                     }
 
                     Rectangle {
                         width: parent.width
-                        height: 85
+                        height: 72
                         radius: 10
                         color: "#203448"
 
-                        Text {
+                        Row {
                             anchors.fill: parent
                             anchors.margins: 12
-                            text: plane.stations.length > 0
-                                  ? plane.stations[plane.selected]
-                                  : plane.playlistStatus
-                            color: "white"
-                            font.pixelSize: 22
-                            font.bold: true
-                            verticalAlignment: Text.AlignVCenter
-                            wrapMode: Text.WordWrap
-                            maximumLineCount: 3
-                            elide: Text.ElideRight
+                            spacing: 10
+
+                            Image {
+                                id: currentStationLogo
+                                objectName: "currentStationLogo"
+                                width: plane.selected >= 0 &&
+                                       plane.selected <
+                                           plane.stationLogos.length &&
+                                       plane.stationLogos[plane.selected]
+                                       ? 48 : 0
+                                height: 48
+                                source: plane.selected >= 0 &&
+                                        plane.selected <
+                                            plane.stationLogos.length
+                                        ? plane.stationLogos[plane.selected]
+                                        : ""
+                                sourceSize.width: 64
+                                sourceSize.height: 64
+                                asynchronous: true
+                                cache: true
+                                fillMode: Image.PreserveAspectFit
+                            }
+
+                            Text {
+                                width: parent.width -
+                                       currentStationLogo.width -
+                                       parent.spacing
+                                height: parent.height
+                                text: plane.stations.length > 0
+                                      ? plane.stations[plane.selected]
+                                      : plane.playlistStatus
+                                color: "white"
+                                font.pixelSize: 22
+                                font.bold: true
+                                verticalAlignment: Text.AlignVCenter
+                                wrapMode: Text.WordWrap
+                                maximumLineCount: 3
+                                elide: Text.ElideRight
+                            }
                         }
                     }
 
                     Row {
+                        id: transportControls
                         width: parent.width
-                        spacing: 8
+                        spacing: 6
 
                         Rectangle {
-                            width: (parent.width - 8) / 2
-                            height: 55
+                            objectName: "previousStationButton"
+                            width: (parent.width - 2 * parent.spacing) / 3
+                            height: 48
                             radius: 8
                             color: "#345875"
 
@@ -542,7 +598,7 @@ Item {
                                 anchors.centerIn: parent
                                 text: "Previous"
                                 color: "white"
-                                font.pixelSize: 17
+                                font.pixelSize: 14
                             }
 
                             MouseArea {
@@ -557,63 +613,40 @@ Item {
                             }
                         }
 
-                        Row {
-                            width: parent.width
-                            spacing: 8
+                        Rectangle {
+                            objectName: "playbackToggleButton"
+                            width: (parent.width - 2 * parent.spacing) / 3
+                            height: 48
+                            radius: 8
+                            color: plane.playbackState === "starting" ||
+                                   plane.playbackState === "buffering" ||
+                                   plane.playbackState === "streaming"
+                                   ? "#754747" : "#1d7891"
 
-                            Rectangle {
-                                width: (parent.width - 8) / 2
-                                height: 50
-                                radius: 8
-                                color: "#1d7891"
-
-                                Text {
-                                    anchors.centerIn: parent
-                                    text: "Play selected"
-                                    color: "white"
-                                    font.pixelSize: 17
-                                }
-
-                                MouseArea {
-                                    anchors.fill: parent
-                                    onClicked: plane.playStation(plane.selected)
-                                }
+                            Text {
+                                objectName: "playbackToggleLabel"
+                                anchors.centerIn: parent
+                                text: plane.playbackState === "starting" ||
+                                      plane.playbackState === "buffering" ||
+                                      plane.playbackState === "streaming"
+                                      ? "Stop" : "Play"
+                                color: "white"
+                                font.pixelSize: 15
                             }
 
-                            Rectangle {
-                                width: (parent.width - 8) / 2
-                                height: 50
-                                radius: 8
-                                color: "#754747"
-
-                                Text {
-                                    anchors.centerIn: parent
-                                    text: "Stop playback"
-                                    color: "white"
-                                    font.pixelSize: 17
-                                }
-
-                                MouseArea {
-                                    anchors.fill: parent
-                                    onClicked: plane.stopPlayback()
+                            MouseArea {
+                                anchors.fill: parent
+                                enabled: !plane.playbackRequestPending
+                                onClicked: {
+                                    plane.togglePlayback()
                                 }
                             }
-                        }
-
-                        Text {
-                            width: parent.width
-                            text: "Playback: " + plane.playbackState +
-                                  (plane.playbackError.length
-                                   ? "\n" + plane.playbackError : "")
-                            color: plane.playbackState === "failed"
-                                   ? "#ffcc88" : "#c7d9e6"
-                            font.pixelSize: 16
-                            wrapMode: Text.WordWrap
                         }
 
                         Rectangle {
-                            width: (parent.width - 8) / 2
-                            height: 55
+                            objectName: "nextStationButton"
+                            width: (parent.width - 2 * parent.spacing) / 3
+                            height: 48
                             radius: 8
                             color: "#345875"
 
@@ -621,7 +654,7 @@ Item {
                                 anchors.centerIn: parent
                                 text: "Next"
                                 color: "white"
-                                font.pixelSize: 18
+                                font.pixelSize: 14
                             }
 
                             MouseArea {
@@ -637,10 +670,29 @@ Item {
                     }
 
                     Text {
+                        objectName: "playbackStatus"
+                        width: parent.width
+                        text: plane.updatePending
+                              ? "Update pending: service v" +
+                                plane.serviceVersion +
+                                ". Lock the car and let it shut down fully."
+                              : "Playback: " + plane.playbackState +
+                                (plane.playbackError.length
+                                 ? "\n" + plane.playbackError : "")
+                        color: plane.updatePending ||
+                               plane.playbackState === "failed"
+                               ? "#ffcc88" : "#c7d9e6"
+                        font.pixelSize: 14
+                        wrapMode: Text.WordWrap
+                        maximumLineCount: 2
+                        elide: Text.ElideRight
+                    }
+
+                    Text {
                         width: parent.width
                         text: "Download speed:\nNot measured"
                         color: "#c7d9e6"
-                        font.pixelSize: 18
+                        font.pixelSize: 15
                         wrapMode: Text.WordWrap
                     }
 
@@ -648,12 +700,13 @@ Item {
                         width: parent.width
                         text: "Audio buffer:\nNot measured"
                         color: "#c7d9e6"
-                        font.pixelSize: 18
+                        font.pixelSize: 15
                         wrapMode: Text.WordWrap
                     }
-                                    Rectangle {
+
+                    Rectangle {
                         width: parent.width
-                        height: 52
+                        height: 44
                         radius: 8
                         color: "#345875"
 
@@ -706,6 +759,7 @@ Item {
 
                     ListView {
                         id: stationList
+                        objectName: "stationList"
                         width: parent.width
                         height: Math.max(50, parent.height - 48)
                         clip: true
@@ -720,16 +774,37 @@ Item {
                             color: index === plane.selected
                                    ? "#23658a" : "#253746"
 
-                            Text {
+                            Row {
                                 anchors.fill: parent
                                 anchors.margins: 8
-                                text: modelData
-                                color: "white"
-                                font.pixelSize: 18
-                                verticalAlignment: Text.AlignVCenter
-                                wrapMode: Text.WordWrap
-                                maximumLineCount: 2
-                                elide: Text.ElideRight
+                                spacing: 8
+
+                                Image {
+                                    id: stationLogo
+                                    objectName: "stationLogo"
+                                    width: plane.stationLogos[index] ? 42 : 0
+                                    height: 42
+                                    source: plane.stationLogos[index] || ""
+                                    sourceSize.width: 56
+                                    sourceSize.height: 56
+                                    asynchronous: true
+                                    cache: true
+                                    fillMode: Image.PreserveAspectFit
+                                }
+
+                                Text {
+                                    width: parent.width -
+                                           stationLogo.width -
+                                           parent.spacing
+                                    height: parent.height
+                                    text: modelData
+                                    color: "white"
+                                    font.pixelSize: 18
+                                    verticalAlignment: Text.AlignVCenter
+                                    wrapMode: Text.WordWrap
+                                    maximumLineCount: 2
+                                    elide: Text.ElideRight
+                                }
                             }
 
                             MouseArea {
@@ -911,6 +986,19 @@ Item {
                                    : "Unavailable")
                             color: "white"
                             font.pixelSize: 19
+                            wrapMode: Text.WordWrap
+                        }
+
+                        Text {
+                            objectName: "serviceRestartWarning"
+                            visible: plane.updatePending
+                            width: parent.width
+                            text: "This app is v" + plane.viewVersion +
+                                  " but its running service is v" +
+                                  plane.serviceVersion +
+                                  ". The app is attempting a clean handover where supported. If the mismatch persists, lock the car and allow a full shutdown, then reopen Sensus Radio."
+                            color: "#ffcc88"
+                            font.pixelSize: 17
                             wrapMode: Text.WordWrap
                         }
 

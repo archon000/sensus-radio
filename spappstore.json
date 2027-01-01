@@ -5,18 +5,29 @@
     {
       "id": "0x000000E7",
       "name": "Sensus Radio",
-      "version": "0.2.6",
-      "versionCode": 11,
-      "summary": "Beta. M3U radio playlist, experimental HTTPS HLS playback for AAC-LC streams, USB diagnostics, and manual stereo tone test.",
+      "version": "0.2.7",
+      "versionCode": 12,
+      "summary": "Beta. M3U radio with channel art, AAC-LC HLS, diagnostics, and cooperative service handover.",
       "author": "Stephen Caplan",
-      "url": "packages/0x000000E7-0.2.6.zip",
-      "size": 432644,
-      "sha256": "3c95ca352f059ccc6dc19bdf182cfef0e09cafb01bf759afed631345fa3e4180",
+      "url": "packages/0x000000E7-0.2.7.zip",
+      "size": 435190,
+      "sha256": "cfc3e818ddd9f980323397093d8523fe97a8be740f8215ddaf49debd74e4c96f",
       "ihu": [
         "3.0",
         "3.2"
       ],
       "versions": [
+        {
+          "version": "0.2.6",
+          "versionCode": 11,
+          "url": "packages/0x000000E7-0.2.6.zip",
+          "size": 432644,
+          "sha256": "3c95ca352f059ccc6dc19bdf182cfef0e09cafb01bf759afed631345fa3e4180",
+          "ihu": [
+            "3.0",
+            "3.2"
+          ]
+        },
         {
           "version": "0.2.5",
           "versionCode": 10,

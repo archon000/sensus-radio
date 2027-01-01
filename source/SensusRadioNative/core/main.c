@@ -16,7 +16,32 @@ static int g_permit;
 #endif
 link_block *g_link;
 void radio_startup_refresh(void);
+void radio_startup_begin_shutdown(void);
+int radio_startup_finish_shutdown(void);
 void radio_import_usb_config(void);
+
+static void service_handover_worker(void *unused)
+{
+  (void)unused;
+  for (;;) {
+    const char *error;
+    if (!pl_wait_service_handover()) return;
+    pl_log("Service handover requested by a newer version.");
+    radio_startup_begin_shutdown();
+    error = radio_player_stop();
+    if (error) {
+      pl_log("Service handover cancelled: %s", error);
+      continue;
+    }
+    if (!radio_startup_finish_shutdown()) {
+      pl_log("Service handover cancelled: playlist refresh did not stop cleanly.");
+      continue;
+    }
+    pl_log("Service stopped cleanly for handover.");
+    pl_exit_process();
+    pl_log("Service handover failed: could not exit the old process.");
+  }
+}
 
 /* 1: ended; 0: another one runs already */
 static int start(const char *root, const char *app_dir, u16 port, const char *server, const wchar_t *link)
@@ -30,7 +55,7 @@ char path[340];
   for (i = 0; app_dir[i]; i++) if (app_dir[i] == '\\') last = i;      /* ...\0x000000D3\app -> ...\0x000000D3\data */
   st_copy(g_data, last + 1 < sizeof g_data ? last + 1 : sizeof g_data, app_dir);
   st_cat(g_data, sizeof g_data, "\\data");
-  if (!pl_single_instance()) return 0;
+  if (!pl_single_instance(ST_VERSION)) return 0;
   pl_mkdirs(g_data);
   st_fmt(path, sizeof path, "%s\\radio-v2.log", g_data);
   pl_log_open(path);
@@ -54,6 +79,11 @@ char path[340];
   radio_import_usb_config();
   radio_startup_refresh();
   radio_player_start();
+  if (pl_service_handover_enabled()) {
+    if (pl_thread(service_handover_worker, 0)) pl_log("Service handover monitor could not start.");
+  } else {
+    pl_log("Service handover is unavailable in this build environment.");
+  }
   api_serve(port);
   return 1;
 }

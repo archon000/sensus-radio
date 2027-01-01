@@ -41,6 +41,95 @@ class RadioScreenTest(unittest.TestCase):
     def tearDown(self):
         self.view.close()
 
+    def test_playback_control_stays_separate_from_playlist(self):
+        controls = {
+            item.objectName(): item
+            for item in descendants(self.root)
+            if item.objectName() in (
+                "radioPanel",
+                "previousStationButton",
+                "playbackToggleButton",
+                "playbackToggleLabel",
+                "nextStationButton",
+                "stationList",
+            )
+        }
+        self.assertEqual(len(controls), 6)
+        button = controls["playbackToggleButton"]
+        playlist = controls["stationList"]
+        button_point = button.mapToScene(QPointF(0, 0))
+        playlist_point = playlist.mapToScene(QPointF(0, 0))
+        panel_point = controls["radioPanel"].mapToScene(QPointF(0, 0))
+        previous_point = controls["previousStationButton"].mapToScene(
+            QPointF(0, 0)
+        )
+        next_point = controls["nextStationButton"].mapToScene(QPointF(0, 0))
+        self.assertEqual(button_point.y(), previous_point.y())
+        self.assertEqual(button_point.y(), next_point.y())
+        self.assertLessEqual(button_point.x() + button.width(),
+                             playlist_point.x())
+        self.assertLessEqual(
+            button_point.y() + button.height(),
+            panel_point.y() + controls["radioPanel"].height(),
+        )
+        self.assertEqual(
+            controls["playbackToggleLabel"].property("text"),
+            "Play",
+        )
+        self.root.setProperty("playbackState", "streaming")
+        self.app.processEvents()
+        self.assertEqual(
+            controls["playbackToggleLabel"].property("text"),
+            "Stop",
+        )
+
+    def test_channel_art_is_used_in_current_station_and_playlist(self):
+        logo = QUrl.fromLocalFile(
+            os.path.join(HERE, "assets", "icon.png")
+        ).toString()
+        self.root.setProperty("stations", ["Test station"])
+        self.root.setProperty("stationUrls", ["https://example.com/stream"])
+        self.root.setProperty("stationLogos", [logo])
+        self.root.setProperty("selected", 0)
+        self.app.processEvents()
+
+        images = [
+            item for item in descendants(self.root)
+            if item.objectName() in ("currentStationLogo", "stationLogo")
+        ]
+        self.assertGreaterEqual(len(images), 2)
+        for image in images:
+            self.assertTrue(image.property("visible"))
+            self.assertEqual(image.property("source").toString(), logo)
+
+    def test_old_service_version_explains_handover_and_shutdown_fallback(self):
+        self.root.setProperty("viewVersion", "0.2.7")
+        self.root.setProperty("serviceConnected", True)
+        self.root.setProperty("serviceVersion", "0.2.6")
+        self.root.setProperty("diagnosticsOpen", True)
+        self.app.processEvents()
+
+        warning = next(
+            item for item in descendants(self.root)
+            if item.objectName() == "serviceRestartWarning"
+        )
+        playback_status = next(
+            item for item in descendants(self.root)
+            if item.objectName() == "playbackStatus"
+        )
+        self.assertTrue(warning.isVisible())
+        warning_text = warning.property("text")
+        self.assertIn("handover", warning_text)
+        self.assertIn("full shutdown", warning_text)
+        self.assertIn("Update pending", playback_status.property("text"))
+
+        self.root.setProperty("serviceVersion", "0.2.7")
+        self.app.processEvents()
+        self.assertFalse(warning.isVisible())
+        self.assertTrue(
+            playback_status.property("text").startswith("Playback:")
+        )
+
     def test_settings_button_opens_diagnostics(self):
         button = next(
             item for item in descendants(self.root)

@@ -8,6 +8,14 @@ static wchar_t g_root[MAX_PATH];
 static HANDLE g_log = INVALID_HANDLE_VALUE;
 static HANDLE g_mutex;
 static HANDLE g_logmutex;
+static HANDLE g_service_instance_mutex;
+static HANDLE g_service_handover_event;
+static int g_service_handover_ready;
+
+typedef struct { char version[32]; } service_version_info;
+
+static HANDLE g_service_version_mapping;
+static service_version_info *g_service_version_info;
 
 /* device path (UTF-8) -> wide path, under the root folder when testing on a PC */
 int wpath(const char *p, wchar_t *out, u32 cap)
@@ -42,16 +50,133 @@ void *pl_shared(const wchar_t *name, u32 size)
   return h ? MapViewOfFile(h, FILE_MAP_ALL_ACCESS, 0, 0, size) : 0;
 }
 
-int pl_single_instance(void)
+static int service_object_name(wchar_t *name, u32 cap, const wchar_t *base)
 {
-  wchar_t name[MAX_PATH + 32] = L"SensusRadioServiceV2";
-  HANDLE h;
-  u32 n = 20, i;
-  for (i = 0; g_root[i]; i++) name[n++] = g_root[i] == L'\\' ? L'/' : g_root[i];   /* on a PC: one for each stand-in unit */
+  u32 n = 0, i;
+  while (base[n]) {
+    if (n + 1 >= cap) return 0;
+    name[n] = base[n];
+    n++;
+  }
+  for (i = 0; g_root[i]; i++) {
+    if (n + 1 >= cap) return 0;
+    name[n++] = g_root[i] == L'\\' ? L'/' : g_root[i];   /* on a PC: one for each stand-in unit */
+  }
   name[n] = 0;
-  h = CreateMutexW(0, FALSE, name);
-  if (h && GetLastError() == ERROR_ALREADY_EXISTS) { CloseHandle(h); return 0; }   /* not ours: do not keep it alive */
   return 1;
+}
+
+static int service_handover_objects(const char *version)
+{
+  wchar_t map_name[MAX_PATH + 40] = L"SensusRadioServiceMetaV1";
+  wchar_t event_name[MAX_PATH + 40] = L"SensusRadioServiceHandoverV1";
+  HANDLE mapping;
+  if (!service_object_name(map_name, MAX_PATH + 40, L"SensusRadioServiceMetaV1") ||
+      !service_object_name(event_name, MAX_PATH + 40, L"SensusRadioServiceHandoverV1"))
+    return 0;
+  mapping = CreateFileMappingW(INVALID_HANDLE_VALUE, 0, PAGE_READWRITE, 0, sizeof(service_version_info), map_name);
+  if (!mapping) return 0;
+  g_service_version_info = (service_version_info *)MapViewOfFile(mapping, FILE_MAP_ALL_ACCESS, 0, 0, sizeof(service_version_info));
+  if (!g_service_version_info) { CloseHandle(mapping); return 0; }
+  g_service_version_mapping = mapping;
+  st_copy(g_service_version_info->version, sizeof g_service_version_info->version, version);
+  g_service_handover_event = CreateEventW(0, FALSE, FALSE, event_name);
+  if (!g_service_handover_event) return 0;
+  g_service_handover_ready = 1;
+  return 1;
+}
+
+int pl_single_instance(const char *version)
+{
+  wchar_t name[MAX_PATH + 40] = L"SensusRadioServiceV2";
+  wchar_t map_name[MAX_PATH + 40] = L"SensusRadioServiceMetaV1";
+  wchar_t event_name[MAX_PATH + 40] = L"SensusRadioServiceHandoverV1";
+  HANDLE h, mapping, event;
+  service_version_info *info;
+  int map_exists, event_exists, mutex_acquired;
+  u32 i;
+  if (!service_object_name(name, MAX_PATH + 40, L"SensusRadioServiceV2")) return 0;
+  h = CreateMutexW(0, FALSE, name);
+  if (!h) return 0;
+  if (GetLastError() == ERROR_ALREADY_EXISTS) {
+    CloseHandle(h);
+    h = 0;
+    if (!service_object_name(map_name, MAX_PATH + 40, L"SensusRadioServiceMetaV1") ||
+        !service_object_name(event_name, MAX_PATH + 40, L"SensusRadioServiceHandoverV1"))
+      return 0;
+    mapping = CreateFileMappingW(INVALID_HANDLE_VALUE, 0, PAGE_READWRITE, 0, sizeof(service_version_info), map_name);
+    if (!mapping) return 0;
+    map_exists = GetLastError() == ERROR_ALREADY_EXISTS;
+    info = (service_version_info *)MapViewOfFile(mapping, FILE_MAP_ALL_ACCESS, 0, 0, sizeof(service_version_info));
+    if (!info || !map_exists) {
+      if (info) UnmapViewOfFile(info);
+      CloseHandle(mapping);
+      return 0;
+    }
+    info->version[sizeof info->version - 1] = 0;
+    if (!info->version[0] || st_eq(info->version, version)) {
+      UnmapViewOfFile(info);
+      CloseHandle(mapping);
+      return 0;
+    }
+    event_exists = 0;
+    for (i = 0; i < 20; i++) {
+      event = CreateEventW(0, FALSE, FALSE, event_name);
+      if (!event) break;
+      event_exists = GetLastError() == ERROR_ALREADY_EXISTS;
+      if (event_exists) break;
+      CloseHandle(event);
+      event = 0;
+      pl_sleep(100);
+    }
+    if (!event || !event_exists || !SetEvent(event)) {
+      if (event) CloseHandle(event);
+      UnmapViewOfFile(info);
+      CloseHandle(mapping);
+      return 0;
+    }
+    CloseHandle(event);
+    mutex_acquired = 0;
+    for (i = 0; i < 300; i++) {
+      pl_sleep(100);
+      h = CreateMutexW(0, FALSE, name);
+      if (!h) break;
+      if (GetLastError() != ERROR_ALREADY_EXISTS) {
+        mutex_acquired = 1;
+        break;
+      }
+      CloseHandle(h);
+      h = 0;
+    }
+    UnmapViewOfFile(info);
+    CloseHandle(mapping);
+    if (!mutex_acquired) {
+      if (h) CloseHandle(h);
+      return 0;
+    }
+  }
+  g_service_instance_mutex = h;
+  (void)service_handover_objects(version);
+  return 1;
+}
+
+int pl_service_handover_enabled(void)
+{
+  return g_service_handover_ready && g_service_version_mapping && g_service_version_info;
+}
+
+int pl_wait_service_handover(void)
+{
+  return g_service_handover_event && WaitForSingleObject(g_service_handover_event, INFINITE) == WAIT_OBJECT_0;
+}
+
+void pl_exit_process(void)
+{
+#ifdef ST_IHU
+  TerminateProcess((HANDLE)66, 0);
+#else
+  ExitProcess(0);
+#endif
 }
 
 /* ---- threads ------------------------------------------------------------------ */

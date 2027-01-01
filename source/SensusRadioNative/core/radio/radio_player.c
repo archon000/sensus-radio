@@ -129,21 +129,45 @@ static int fetch(const char *url, u32 max, st_buf *body,
   sink.final_url = final_url;
   sink.final_url_cap = final_url_cap;
   rc = http_get(url, &sink, detail, sizeof(detail));
-  if (rc || received.body.failed || !received.body.len) {
-    if (sink.status)
-      st_fmt(error, error_cap, "Stream server returned HTTP %u.", sink.status);
-    else if (detail[0])
-      st_copy(error, error_cap, detail);
-    else
-      st_copy(error, error_cap, "The stream download was empty or incomplete.");
-    pl_log("Radio player: stream request failed (HTTP %u).", sink.status);
+  if (received.body.failed) {
+    st_copy(error, error_cap,
+            "Out of memory while buffering the stream response.");
+    pl_log("Radio player: response buffering ran out of memory (HTTP %u).",
+           sink.status);
     sb_free(&received.body);
     return 0;
   }
 
-  if (received.body.len == 0 || received.body.len > max) {
+  if (rc) {
+    if (sink.status < 200 || sink.status >= 300) {
+      st_fmt(error, error_cap, "Stream server returned HTTP %u.", sink.status);
+      pl_log("Radio player: stream server returned HTTP %u.", sink.status);
+    } else if (detail[0]) {
+      st_copy(error, error_cap, detail);
+      pl_log("Radio player: stream response failed (HTTP %u): %s",
+             sink.status, detail);
+    } else {
+      st_copy(error, error_cap,
+              "The stream response was incomplete or could not be read.");
+      pl_log("Radio player: stream response failed (HTTP %u).",
+             sink.status);
+    }
+    sb_free(&received.body);
+    return 0;
+  }
+
+  if (!received.body.len) {
+    sb_free(&received.body);
+    st_copy(error, error_cap, "The stream server returned an empty response.");
+    pl_log("Radio player: stream server returned an empty response (HTTP %u).",
+           sink.status);
+    return 0;
+  }
+  if (received.body.len > max) {
     sb_free(&received.body);
     st_copy(error, error_cap, "The stream response exceeded its size limit.");
+    pl_log("Radio player: stream response exceeded its size limit (HTTP %u).",
+           sink.status);
     return 0;
   }
   *body = received.body;

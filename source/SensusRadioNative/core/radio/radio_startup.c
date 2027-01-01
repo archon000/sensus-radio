@@ -1,5 +1,6 @@
 #include "radio_download.h"
 #include "app.h"
+#include "net/net.h"
 #include "platform/platform.h"
 #include "radio_player.h"
 void radio_import_usb_config(void);
@@ -8,6 +9,9 @@ const char *radio_usb_status(void);
 
 static volatile int g_state = 0;
 static volatile int g_retry_now = 0;
+static volatile int g_shutdown = 0;
+static volatile int g_thread_started = 0;
+static volatile int g_thread_done = 1;
 static volatile unsigned g_next_retry = 0;
 static volatile int g_last_count = 0;
 static char g_last_error[256];
@@ -23,10 +27,15 @@ static void wait_for_retry(unsigned delay)
 {
     unsigned elapsed = 0;
 
-    while (elapsed < delay && !g_retry_now) {
+    while (elapsed < delay && !g_retry_now && !g_shutdown) {
         pl_sleep(250);
         elapsed += 250;
     }
+}
+
+static int startup_cancelled(void)
+{
+    return g_shutdown;
 }
 
 static void startup_refresh(void *unused)
@@ -42,13 +51,14 @@ static void startup_refresh(void *unused)
 
     delay = pl_exists(cache) ? 60000 : 0;
 
-    for (;;) {
+    while (!g_shutdown) {
         int count;
 
         g_state = RADIO_WAITING;
         g_next_retry = delay ? pl_ticks() + delay : 0;
 
         wait_for_retry(delay);
+        if (g_shutdown) break;
 
         g_retry_now = 0;
         g_next_retry = 0;
@@ -76,6 +86,7 @@ static void startup_refresh(void *unused)
         g_state = RADIO_DOWNLOADING;
         error[0] = 0;
         count = radio_refresh_playlist(error, sizeof error);
+        if (g_shutdown) break;
 
         if (count > 0) {
             g_last_count = count;
@@ -87,9 +98,10 @@ static void startup_refresh(void *unused)
             radio_player_autoplay();
 
             /* Wait for a manual Retry Now request. */
-            while (!g_retry_now)
+            while (!g_retry_now && !g_shutdown)
                 pl_sleep(250);
 
+            if (g_shutdown) break;
             delay = 0;
             continue;
         }
@@ -109,11 +121,39 @@ pl_log("Radio: playlist refresh failed: %s", g_last_error);
 
         attempt++;
     }
+    g_thread_done = 1;
 }
 
 void radio_startup_refresh(void)
 {
-    pl_thread(startup_refresh, 0);
+    g_thread_started = 1;
+    g_thread_done = 0;
+    if (pl_thread(startup_refresh, 0)) {
+        g_thread_done = 1;
+        pl_log("Radio: playlist refresh worker could not start.");
+    }
+}
+
+void radio_startup_begin_shutdown(void)
+{
+    g_shutdown = 1;
+    g_retry_now = 1;
+    http_background(startup_cancelled);
+}
+
+int radio_startup_finish_shutdown(void)
+{
+    unsigned waited;
+    if (!g_thread_started || g_thread_done) {
+        http_background(0);
+        return 1;
+    }
+    http_background(startup_cancelled);
+    for (waited = 0; waited < 15000 && !g_thread_done; waited += 50)
+        pl_sleep(50);
+    if (!g_thread_done) return 0;
+    http_background(0);
+    return 1;
 }
 
 const char *radio_retry_now(void)

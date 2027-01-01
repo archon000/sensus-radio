@@ -51,4 +51,7 @@ int pl_thread(void (*fn)(void *), void *arg);
 void pl_lock(void);
 void pl_unlock(void);
 void *pl_shared(const wchar_t *name, u32 size);
-int pl_single_instance(void);                         /* 0 if another service already runs */
+int pl_single_instance(const char *version);          /* cooperative handover only for a different service version */
+int pl_service_handover_enabled(void);
+int pl_wait_service_handover(void);
+void pl_exit_process(void);

@@ -121,10 +121,23 @@ def package():
 
     # Radio interface and fallback screen
     for name in ("main.qml", "Rescue.qml", "UrlKeyboard.qml"):
-        shutil.copy(
-            os.path.join(HERE, "qml", name),
-            os.path.join(pkg, "qml", name)
-        )
+        source = os.path.join(HERE, "qml", name)
+        destination = os.path.join(pkg, "qml", name)
+        if name == "main.qml":
+            with open(source, "r", encoding="utf-8") as f:
+                qml = f.read()
+            marker = 'property string viewVersion: "unknown"'
+            if marker not in qml:
+                sys.exit("main.qml is missing its view-version marker")
+            qml = qml.replace(
+                marker,
+                'property string viewVersion: "%s"' % version()[0],
+                1,
+            )
+            with open(destination, "w", encoding="utf-8", newline="\n") as f:
+                f.write(qml)
+        else:
+            shutil.copy(source, destination)
 
     # Application icons
     for name in ("icon.png", "mini.png", "app_pane.png", "tile_icon.png"):
@@ -205,7 +218,7 @@ def car(letters):
 def repo(folder):
     tool = os.path.join(os.path.dirname(HERE), "SPAppstore", "tools", "repo-tool.py")
     subprocess.check_call([sys.executable, tool, "add", folder, package(), "--version", version()[0], "--author", "Stephen Caplan", "--ihu", "3.0,3.2",
-                           "--summary", "Beta. M3U radio playlist, experimental HTTPS HLS playback for AAC-LC streams, USB diagnostics, and manual stereo tone test."])
+                           "--summary", "Beta. M3U radio with channel art, AAC-LC HLS, USB/audio diagnostics, and stale-service update warning."])
     subprocess.check_call([sys.executable, tool, "check", folder])
 
 

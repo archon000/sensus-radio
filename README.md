@@ -20,6 +20,12 @@ Commit `spappstore.json` and `packages/` and push: the Store reads the published
 
 ## Source
 
-Browse the corresponding Sensus Radio 0.2.6 source in
+Browse the corresponding Sensus Radio 0.2.7 source in
 [`source/SensusRadioNative/`](source/SensusRadioNative/), or download
-[`sources/SensusRadio-0.2.6-source.zip`](sources/SensusRadio-0.2.6-source.zip).
+[`sources/SensusRadio-0.2.7-source.zip`](sources/SensusRadio-0.2.7-source.zip).
+
+## Development notes
+
+The project handoff and technical learnings are in
+[`SensusRadio_skills.md`](SensusRadio_skills.md). Private playlist URLs and
+configuration files are intentionally excluded.

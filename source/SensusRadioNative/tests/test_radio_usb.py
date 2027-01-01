@@ -63,7 +63,7 @@ class RadioUsbTest(unittest.TestCase):
                 diagnostics = json.loads(response.read().decode("utf-8"))
             self.assertEqual(diagnostics["audioTestState"], "idle")
             self.assertEqual(diagnostics["audioTestError"], "")
-            self.assertEqual(diagnostics["serviceVersion"], "0.2.6")
+            self.assertEqual(diagnostics["serviceVersion"], "0.2.7")
             self.assertEqual(diagnostics["usbDriveCount"], 1)
             self.assertEqual(diagnostics["usbStatus"], "imported")
 

@@ -15,6 +15,7 @@ typedef void *(*get_instance)(void);
 typedef unsigned char (*listen_fn)(void *, const void *);
 typedef unsigned char (*resource_fn)(void *);
 typedef unsigned char (*device_id_fn)(void *, int, DWORD *);
+typedef unsigned char (*mute_fn)(void *, int);
 typedef int (*wave_open_fn)(HANDLE *, UINT, const wave_format *, DWORD, DWORD, DWORD);
 typedef int (*wave_header_fn)(HANDLE, wave_header *, UINT);
 typedef int (*wave_write_fn)(HANDLE, wave_header *, UINT);
@@ -31,6 +32,7 @@ static volatile int g_stop, g_sound_ours;
 static void *g_resources, *g_media;
 static resource_fn g_ask, g_report_stopped;
 static device_id_fn g_device_id;
+static mute_fn g_set_mute;
 static listen_fn g_listen;
 static wave_open_fn g_wave_open;
 static wave_header_fn g_wave_prepare, g_wave_unprepare;
@@ -126,6 +128,9 @@ static int audio_load_interfaces(void)
   report_stopped = (stopped_fn)audio_export(
       g_victoria,
       L"?ReportStoppedOutEntertainment@QVICIFResourceStat@@QBA_NXZ");
+  g_set_mute = (mute_fn)audio_export(
+      g_victoria,
+      L"?RequestSetMuteStatus@QVICIFMedia@@QAA_N_N@Z");
   g_device_id = (device_id_fn)audio_export(
       g_victoria,
       L"?GetWaveDeviceId@QVICIFMedia@@QBA_NW4QVICIF_SOUND_WAVE_DEVICE_TYPE@1@PAK@Z");
@@ -162,6 +167,15 @@ static int audio_load_waveout(void)
   g_wave_close = (wave_simple_fn)audio_export(g_coredll, L"waveOutClose");
   return g_wave_open && g_wave_prepare && g_wave_unprepare &&
          g_wave_write && g_wave_close;
+}
+
+static void audio_unmute(const wchar_t *source)
+{
+  if (g_set_mute)
+    ihu_log(L"[%s] requested mute off: %u",
+            source, (unsigned)(g_set_mute(g_media, 0) & 0xFF));
+  else
+    ihu_log(L"[%s] mute control is unavailable", source);
 }
 
 static int audio_acquire(void)
@@ -237,7 +251,8 @@ static int audio_play_channel(int channel)
     format.bits = 16;
     format.extra = 0;
     error = g_wave_open(&output, device, &format, 0, 0, 0);
-    ihu_log(L"[audio-test] waveOutOpen at %u Hz: %d", format.rate, error);
+    ihu_log(L"[audio-test] waveOutOpen device %u at %u Hz: %d",
+            device, format.rate, error);
     if (!error) {
       rate = format.rate;
       break;
@@ -313,6 +328,7 @@ static int audio_play_channel(int channel)
     }
     written++;
   }
+  ihu_log(L"[audio-test] channel %d queued %u buffers", channel, written);
 
   for (i = 0; i < AUDIO_BUFFERS; i++) {
     DWORD started = GetTickCount();
@@ -333,6 +349,8 @@ static int audio_play_channel(int channel)
       Sleep(3);
     }
   }
+  ihu_log(L"[audio-test] channel %d completed %u buffers",
+          channel, written);
 
 cleanup:
   if (g_wave_reset) {
@@ -468,6 +486,7 @@ static int audio_stream_play(unsigned sequence)
     goto cleanup;
   }
   owns_audio = 1;
+  audio_unmute(L"audio-stream");
 
   error = audio_stream_open(&output, rate);
   ihu_log(L"[audio-stream] waveOutOpen at %u Hz: %d", rate, error);
@@ -643,6 +662,7 @@ static void audio_run_test(void)
     return;
   }
 
+  audio_unmute(L"audio-test");
   audio_state(RADIO_AUDIO_TEST_LEFT, RADIO_AUDIO_ERROR_NONE);
   error = audio_play_channel(0);
   if (!error) {
