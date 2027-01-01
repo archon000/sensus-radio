@@ -5,18 +5,29 @@
     {
       "id": "0x000000E7",
       "name": "Sensus Radio",
-      "version": "0.2.5",
-      "versionCode": 10,
-      "summary": "Beta. M3U radio playlist, USB diagnostics, URL keyboard, and manual stereo tone test. Streaming playback is not implemented.",
+      "version": "0.2.6",
+      "versionCode": 11,
+      "summary": "Beta. M3U radio playlist, experimental HTTPS HLS playback for AAC-LC streams, USB diagnostics, and manual stereo tone test.",
       "author": "Stephen Caplan",
-      "url": "packages/0x000000E7-0.2.5.zip",
-      "size": 386029,
-      "sha256": "d2600302f4ac3627671bc496671d56d5dda341261d02d6935acafbeb9eae82d7",
+      "url": "packages/0x000000E7-0.2.6.zip",
+      "size": 432644,
+      "sha256": "3c95ca352f059ccc6dc19bdf182cfef0e09cafb01bf759afed631345fa3e4180",
       "ihu": [
         "3.0",
         "3.2"
       ],
       "versions": [
+        {
+          "version": "0.2.5",
+          "versionCode": 10,
+          "url": "packages/0x000000E7-0.2.5.zip",
+          "size": 386029,
+          "sha256": "d2600302f4ac3627671bc496671d56d5dda341261d02d6935acafbeb9eae82d7",
+          "ihu": [
+            "3.0",
+            "3.2"
+          ]
+        },
         {
           "version": "0.2.4",
           "versionCode": 9,

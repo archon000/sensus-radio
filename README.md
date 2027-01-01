@@ -17,3 +17,8 @@ repository's GitHub name, `user/repo`, or the web address of this folder.
     python repo-tool.py remove . "App name"
 
 Commit `spappstore.json` and `packages/` and push: the Store reads the published files.
+
+## Source
+
+Corresponding source for Sensus Radio 0.2.6 is available in
+[`sources/SensusRadio-0.2.6-source.zip`](sources/SensusRadio-0.2.6-source.zip).
