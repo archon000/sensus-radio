@@ -1,21 +1,21 @@
 {
-    "format":  1,
-    "name":  "Sensus Radio Validation",
-    "apps":  [
-                 {
-                     "id":  "0x000000E7",
-                     "name":  "Sensus Radio",
-                     "version":  "0.1.0",
-                     "versionCode":  5,
-                     "summary":  "Native Sensus Radio interface prototype",
-                     "author":  "Stephen",
-                     "url":  "packages/0x000000E7-0.1.0.zip",
-                     "size":  32219,
-                     "sha256":  "f8d76ca13e05ff4996a58a693777737a792dfbed4267951aa14cb31e789ad4dd",
-                     "ihu":  [
-                                 "3.2"
-                             ]
-                 }
-             ],
-    "discoverable":  false
+  "format": 1,
+  "name": "Sensus Radio Validation",
+  "apps": [
+    {
+      "id": "0x000000E7",
+      "name": "Sensus Radio",
+      "version": "0.2.0",
+      "versionCode": 5,
+      "summary": "Native Sensus Radio interface prototype",
+      "author": "Stephen",
+      "url": "packages/0x000000E7-0.2.0.zip",
+      "size": 367017,
+      "sha256": "c991cc5c198b08b6c6082b8defd52b3b47d8b02eef91b388c1a9403ad7a23ea2",
+      "ihu": [
+        "3.2"
+      ]
+    }
+  ],
+  "discoverable": false
 }
