@@ -5,17 +5,27 @@
     {
       "id": "0x000000E7",
       "name": "Sensus Radio",
-      "version": "0.2.1",
-      "versionCode": 6,
-      "summary": "Sensus Radio beta: playlist download, diagnostics and URL editing.",
+      "version": "0.2.2",
+      "versionCode": 7,
+      "summary": "USB playlist auto-discovery and retry diagnostics.",
       "author": "Stephen Caplan",
-      "url": "packages/0x000000E7-0.2.1.zip",
-      "size": 377258,
-      "sha256": "60f3448576c9e80cc11182d92b42677c4f207005a756f4a53381594f7327b2c7",
+      "url": "packages/0x000000E7-0.2.2.zip",
+      "size": 377470,
+      "sha256": "0e6c503c4a353b7773fe0669d690aec4487ceaaadc10fb51d244f54ba94ef427",
       "ihu": [
         "3.2"
       ],
       "versions": [
+        {
+          "version": "0.2.1",
+          "versionCode": 6,
+          "url": "packages/0x000000E7-0.2.1.zip",
+          "size": 377258,
+          "sha256": "60f3448576c9e80cc11182d92b42677c4f207005a756f4a53381594f7327b2c7",
+          "ihu": [
+            "3.2"
+          ]
+        },
         {
           "version": "0.2.0",
           "versionCode": 5,
